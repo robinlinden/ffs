@@ -7,12 +7,15 @@
 #include "starlark/token.h"
 #include "starlark/tokenizer.h"
 
+#include <algorithm>
 #include <cassert>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <iterator>
 #include <optional>
+#include <print>
+#include <set>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -69,6 +72,97 @@ build_files_from_pattern(std::filesystem::path const &from, std::string_view pat
     }
 
     return found;
+}
+
+bool glob_match(std::string_view text, std::string_view pattern) {
+    auto star_count = std::ranges::count(pattern, '*');
+
+    if (star_count == 0) {
+        return text == pattern;
+    }
+
+    if (star_count == 1 && pattern.starts_with('*')) {
+        return text.ends_with(pattern.substr(1));
+    }
+
+    if (star_count == 1 && pattern.ends_with('*')) {
+        return text.starts_with(pattern.substr(0, pattern.size() - 1));
+    }
+
+    if (star_count == 2 && pattern.starts_with('*') && pattern.ends_with('*')) {
+        auto middle = pattern.substr(1, pattern.size() - 2);
+        return text.find(middle) != std::string_view::npos;
+    }
+
+    std::println(stderr, "Unsupported glob pattern: {}", pattern);
+    return false;
+}
+
+std::vector<std::string> patterns_from_arg(starlark::NativeArgument const &arg) {
+    auto const *patterns = std::get_if<std::vector<starlark::Value>>(&arg.value.v);
+    if (patterns == nullptr) {
+        return {};
+    }
+
+    std::vector<std::string> result;
+    for (auto const &pattern : *patterns) {
+        if (auto const *str = std::get_if<std::string>(&pattern.v); str != nullptr) {
+            result.push_back(*str);
+        }
+    }
+
+    return result;
+}
+
+starlark::Value glob_native(std::filesystem::path const &package) {
+    return starlark::Value{std::make_shared<starlark::NativeFn>(
+        [package](std::vector<starlark::NativeArgument> args) -> starlark::Value {
+            std::vector<std::string> include_patterns;
+            std::vector<std::string> exclude_patterns;
+
+            for (auto const &arg : args) {
+                if (!arg.name) {
+                    include_patterns = patterns_from_arg(arg);
+                } else if (*arg.name == "include") {
+                    include_patterns = patterns_from_arg(arg);
+                } else if (*arg.name == "exclude") {
+                    exclude_patterns = patterns_from_arg(arg);
+                }
+            }
+
+            std::set<std::string> matches;
+            for (auto const &entry : std::filesystem::directory_iterator{package}) {
+                if (!entry.is_regular_file()) {
+                    continue;
+                }
+
+                auto relative = entry.path().filename().string();
+
+                bool const included =
+                    std::ranges::any_of(include_patterns, [&](auto const &pattern) {
+                        return glob_match(relative, pattern);
+                    });
+                if (!included) {
+                    continue;
+                }
+
+                bool const excluded =
+                    std::ranges::any_of(exclude_patterns, [&](auto const &pattern) {
+                        return glob_match(relative, pattern);
+                    });
+                if (!excluded) {
+                    matches.insert(relative);
+                }
+            }
+
+            std::vector<starlark::Value> result;
+            result.reserve(matches.size());
+            for (auto const &match : matches) {
+                result.emplace_back(match);
+            }
+
+            return starlark::Value{std::move(result)};
+        })};
 }
 
 struct Target {
@@ -137,8 +231,7 @@ std::optional<std::vector<Target>> targets_from_build_file(std::filesystem::path
                 }
 
                 starlark::Interpreter i;
-                i.variables["glob"] =
-                    starlark::Value{std::make_shared<starlark::NativeFn>(kIgnore)};
+                i.variables["glob"] = glob_native(target.parent_path());
                 i.variables["select"] =
                     starlark::Value{std::make_shared<starlark::NativeFn>(kIgnore)};
                 auto result = i.run(*p);
@@ -170,7 +263,7 @@ std::optional<std::vector<Target>> targets_from_build_file(std::filesystem::path
         },
     };
 
-    interpreter.variables["glob"] = starlark::Value{std::make_shared<starlark::NativeFn>(kIgnore)};
+    interpreter.variables["glob"] = glob_native(bf.parent_path());
     interpreter.variables["select"] =
         starlark::Value{std::make_shared<starlark::NativeFn>(kIgnore)};
 
