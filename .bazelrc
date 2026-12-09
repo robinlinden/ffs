@@ -15,8 +15,8 @@ test --test_verbose_timeout_warnings
 # Include 3rd-party headers w/ <> instead of "".
 build --features=external_include_paths
 
-build:linux --cxxopt=-std=c++2b
-build:windows --cxxopt=-std:c++23preview
+build:linux --cxxopt=-std=c++23
+build:windows --cxxopt=-std:c++23
 build:windows --features=-default_cpp_std
 
 # Sanitizer options
