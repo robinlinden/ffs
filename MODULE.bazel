@@ -3,21 +3,24 @@
 module(name = "ffs")
 
 bazel_dep(name = "platforms", version = "1.1.0")
-bazel_dep(name = "rules_cc", version = "0.2.27")
+
+# TODO(robinlinden): 0.2.31 makes our gcc coverage job fail. Investigate and update.
+# See: https://github.com/bazelbuild/rules_cc/pull/902
+bazel_dep(name = "rules_cc", version = "0.2.30")
 bazel_dep(name = "rules_fuzzing", version = "0.8.0")
 
 # TODO(robinlinden): Make depending on Hastur easier.
 bazel_dep(name = "hastur")
 archive_override(
     module_name = "hastur",
-    integrity = "sha256-8fM319gI5WSaL2BqjcFjZJpUCe2WSP+XMiCeo6vltSQ=",
+    integrity = "sha256-rR7EhwqIRDnoG33L1F/uVWhUV2UnES8/GiVOlx7W41Y=",
     patch_cmds = [
         """cat <<EOF >MODULE.bazel
 module(name = "hastur")
-bazel_dep(name = "rules_cc", version = "0.2.27")
+bazel_dep(name = "rules_cc", version = "0.2.30")
 bazel_dep(name = "rules_shell", version = "0.8.0")
 EOF""",
     ],
     strip_components = 1,
-    url = "https://github.com/robinlinden/hastur/archive/d9aeb5d56815d8b6185aa4359813f761cac9181d.tar.gz",
+    url = "https://github.com/robinlinden/hastur/archive/78fed999190a43805d8030f62cdd645a7c0bf4b9.tar.gz",
 )
