@@ -78,26 +78,18 @@ public:
             return token::Newline{};
         }
 
-        if (input_.substr(pos_, 3) == R"(""")") {
-            return tokenize_multiline_string('"');
+        if (auto next = input_.substr(pos_, 3); next == R"(""")" || next == R"(''')") {
+            return tokenize_string(next);
         }
 
-        if (input_[pos_] == '"') {
-            return tokenize_string('"');
-        }
-
-        if (input_.substr(pos_, 3) == R"(''')") {
-            return tokenize_multiline_string('\'');
-        }
-
-        if (input_[pos_] == '\'') {
-            return tokenize_string('\'');
+        if (auto next = input_.substr(pos_, 1); next == "\"" || next == "'") {
+            return tokenize_string(next);
         }
 
         // TODO(robinlinden): raw byte literals && byte literals.
         if (auto next = input_.substr(pos_, 2); next == "r'" || next == R"(r")") {
             ++pos_;
-            return tokenize_string(next.back());
+            return tokenize_string(next.substr(1));
         }
 
         if (is_alpha(input_[pos_])) {
@@ -177,40 +169,25 @@ private:
     }
 
     // TODO(robinlinden): Support escapes.
-    std::optional<Token> tokenize_multiline_string(char quote_char) {
-        assert(quote_char == '"' || quote_char == '\'');
-        pos_ += 3;                // Move past the opening triple quotes
-        std::size_t start = pos_; // Skip the opening triple quotes
+    std::optional<Token> tokenize_string(std::string_view end_marker) {
+        assert(
+            std::ranges::all_of(end_marker, [](char c) { return c == '\''; }) ||
+            std::ranges::all_of(end_marker, [](char c) { return c == '"'; }));
+        assert(input_.substr(pos_, end_marker.size()) == end_marker);
+        pos_ += end_marker.size(); // Skip the opening quotes.
+        std::size_t start = pos_;
 
-        std::string_view closer = quote_char == '"' ? R"(""")" : R"(''')";
-        while (pos_ + 2 < input_.size() && input_.substr(pos_, 3) != closer) {
-            pos_++;
-        }
-
-        if (pos_ + 2 >= input_.size()) {
-            return std::nullopt;
-        }
-
-        auto value = std::string{input_.substr(start, pos_ - start)};
-        pos_ += 3; // Skip the closing triple quotes
-        return token::StringLiteral{std::move(value)};
-    }
-
-    // TODO(robinlinden): Support escapes.
-    std::optional<Token> tokenize_string(char quote_char) {
-        assert(quote_char == '"' || quote_char == '\'');
-        assert(input_[pos_] == '"' || input_[pos_] == '\'');
-        std::size_t start = ++pos_;
-        while (pos_ < input_.size() && input_[pos_] != quote_char) {
+        while (pos_ + end_marker.size() - 1 < input_.size() &&
+               input_.substr(pos_, end_marker.size()) != end_marker) {
             ++pos_;
         }
 
-        if (pos_ >= input_.size()) {
+        if (pos_ + end_marker.size() - 1 >= input_.size()) {
             return std::nullopt;
         }
 
         auto value = std::string{input_.substr(start, pos_ - start)};
-        ++pos_;
+        pos_ += end_marker.size(); // Skip the closing quotes.
         return token::StringLiteral{std::move(value)};
     }
 
