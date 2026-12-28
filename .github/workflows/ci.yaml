@@ -95,7 +95,7 @@ jobs:
       - name: Upload
         # https://github.com/codecov/codecov-cli
         run: |
-          pipx install codecov-cli==11.3.1
+          pipx install codecov-cli==11.4.0
           codecovcli upload-process --fail-on-error --file bazel-out/_coverage/_coverage_report.dat
         if: ${{ matrix.coverage }}
       - run: ./bzl/run_fuzz_tests ... ${{ matrix.bzlopts }} -- --timeout_secs=30
@@ -124,13 +124,13 @@ jobs:
     runs-on: ubuntu-slim
     steps:
       - uses: actions/checkout@v7.0.1
-      - run: wget --output-document=buildifier https://github.com/bazelbuild/buildtools/releases/download/v10.1.0/buildifier-linux-amd64 && sudo chmod +x buildifier
+      - run: wget --output-document=buildifier https://github.com/bazelbuild/buildtools/releases/download/v10.3.0/buildifier-linux-amd64 && sudo chmod +x buildifier
       - run: ./buildifier --lint=warn --warnings=all -mode diff $(find . -type f -iname "*.bazel" -or -iname "*.bzl")
 
   prettier:
     runs-on: ubuntu-slim
     steps:
       - uses: actions/checkout@v7.0.1
-      - run: npm install --global prettier@3.9.10
+      - run: npm install --global prettier@3.10.3
       - run: npx prettier --ignore-path .gitignore --write .
       - run: git diff --exit-code
