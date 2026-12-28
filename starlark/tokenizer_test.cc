@@ -69,6 +69,14 @@ world''')",
                 Tokens{t::StringLiteral{"hello\nworld"}},
             },
             {
+                R"(r'hello\n\n')",
+                Tokens{t::StringLiteral{R"(hello\n\n)"}},
+            },
+            {
+                R"(r"hello\n\n")",
+                Tokens{t::StringLiteral{R"(hello\n\n)"}},
+            },
+            {
                 "hello\nworld",
                 Tokens{
                     t::Identifier{"hello"},

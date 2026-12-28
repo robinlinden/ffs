@@ -94,6 +94,12 @@ public:
             return tokenize_string('\'');
         }
 
+        // TODO(robinlinden): raw byte literals && byte literals.
+        if (auto next = input_.substr(pos_, 2); next == "r'" || next == R"(r")") {
+            ++pos_;
+            return tokenize_string(next.back());
+        }
+
         if (is_alpha(input_[pos_])) {
             return tokenize_identifier();
         }
