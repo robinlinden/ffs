@@ -12,6 +12,7 @@
 #include <cassert>
 #include <charconv>
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -79,17 +80,17 @@ public:
         }
 
         if (auto next = input_.substr(pos_, 3); next == R"(""")" || next == R"(''')") {
-            return tokenize_string(next);
+            return tokenize_string<StringMode::Normal>(next);
         }
 
         if (auto next = input_.substr(pos_, 1); next == "\"" || next == "'") {
-            return tokenize_string(next);
+            return tokenize_string<StringMode::Normal>(next);
         }
 
         // TODO(robinlinden): raw byte literals && byte literals.
         if (auto next = input_.substr(pos_, 2); next == "r'" || next == R"(r")") {
             ++pos_;
-            return tokenize_string(next.substr(1));
+            return tokenize_string<StringMode::Raw>(next.substr(1));
         }
 
         if (is_alpha(input_[pos_])) {
@@ -168,27 +169,69 @@ private:
         return token::IntLiteral{value};
     }
 
-    // TODO(robinlinden): Support escapes.
+    enum class StringMode : std::uint8_t {
+        Normal,
+        Raw,
+    };
+
+    template<StringMode ModeT>
     std::optional<Token> tokenize_string(std::string_view end_marker) {
         assert(
             std::ranges::all_of(end_marker, [](char c) { return c == '\''; }) ||
             std::ranges::all_of(end_marker, [](char c) { return c == '"'; }));
         assert(input_.substr(pos_, end_marker.size()) == end_marker);
         pos_ += end_marker.size(); // Skip the opening quotes.
-        std::size_t start = pos_;
 
-        while (pos_ + end_marker.size() - 1 < input_.size() &&
-               input_.substr(pos_, end_marker.size()) != end_marker) {
-            ++pos_;
+        std::string value;
+        while (pos_ < input_.size()) {
+            if (input_.substr(pos_, end_marker.size()) == end_marker) {
+                pos_ += end_marker.size(); // Skip the closing quotes.
+                return token::StringLiteral{std::move(value)};
+            }
+
+            char c = input_[pos_++];
+            if constexpr (ModeT == StringMode::Raw) {
+                value.push_back(c);
+            } else if (c != '\\') {
+                value.push_back(c);
+            } else {
+                if (pos_ >= input_.size()) {
+                    return std::nullopt;
+                }
+
+                // TODO(robinlinden): More escapes.
+                switch (input_[pos_++]) {
+                case 'a':
+                    value.push_back('\a');
+                    break;
+                case 'b':
+                    value.push_back('\b');
+                    break;
+                case 'f':
+                    value.push_back('\f');
+                    break;
+                case 'n':
+                    value.push_back('\n');
+                    break;
+                case 'r':
+                    value.push_back('\r');
+                    break;
+                case 't':
+                    value.push_back('\t');
+                    break;
+                case 'v':
+                    value.push_back('\v');
+                    break;
+                case '\\':
+                    value.push_back('\\');
+                    break;
+                default:
+                    return std::nullopt;
+                }
+            }
         }
 
-        if (pos_ + end_marker.size() - 1 >= input_.size()) {
-            return std::nullopt;
-        }
-
-        auto value = std::string{input_.substr(start, pos_ - start)};
-        pos_ += end_marker.size(); // Skip the closing quotes.
-        return token::StringLiteral{std::move(value)};
+        return std::nullopt;
     }
 
     std::optional<Token> tokenize_identifier() {

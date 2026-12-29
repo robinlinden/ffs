@@ -69,6 +69,13 @@ world''')",
                 Tokens{t::StringLiteral{"hello\nworld"}},
             },
             {
+                R"("\a\b\f\n\r\t\v\\")",
+                Tokens{t::StringLiteral{"\a\b\f\n\r\t\v\\"}},
+            },
+            {R"("\q")", std::nullopt},
+            {R"("\")", std::nullopt},
+            {R"("hello\ goodbye")", std::nullopt},
+            {
                 R"(r'hello\n\n')",
                 Tokens{t::StringLiteral{R"(hello\n\n)"}},
             },
