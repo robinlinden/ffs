@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2025-2026 Robin Lindén <dev@robinlinden.eu>
+// SPDX-FileCopyrightText: 2025-2027 Robin Lindén <dev@robinlinden.eu>
 //
 // SPDX-License-Identifier: BSD-2-Clause
 
@@ -42,7 +42,17 @@ int main() {
             {"1234", Tokens{t::IntLiteral{1234}}},
             {"00001234", Tokens{t::IntLiteral{1234}}},
             {"123abc", std::nullopt},
-            {"123.123", std::nullopt}, // TODO(robinlinden): Floats.
+            {"123.123", Tokens{t::FloatLiteral{123.123}}},
+            {"123.", Tokens{t::FloatLiteral{123.0}}},
+            {".123", Tokens{t::FloatLiteral{0.123}}},
+            {"-0.123", Tokens{t::FloatLiteral{-0.123}}},
+            {"-.5", Tokens{t::FloatLiteral{-0.5}}},
+            {"1e3", Tokens{t::FloatLiteral{1000.0}}},
+            {"1.25E-2", Tokens{t::FloatLiteral{0.0125}}},
+            {".5e+2", Tokens{t::FloatLiteral{50.0}}},
+            {"1e", std::nullopt},
+            {"1e+", std::nullopt},
+            {"1.2.3", std::nullopt},
             {"-123", Tokens{t::IntLiteral{-123}}},
             {
                 "9223372036854775807",

@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2025-2026 Robin Lindén <dev@robinlinden.eu>
+// SPDX-FileCopyrightText: 2025-2027 Robin Lindén <dev@robinlinden.eu>
 //
 // SPDX-License-Identifier: BSD-2-Clause
 
@@ -319,6 +319,13 @@ struct IntLiteral {
 
 inline std::string to_string(IntLiteral const &i) { return std::to_string(i.value); }
 
+struct FloatLiteral {
+    double value{};
+    constexpr bool operator==(FloatLiteral const &) const = default;
+};
+
+inline std::string to_string(FloatLiteral const &f) { return std::to_string(f.value); }
+
 struct StringLiteral {
     std::string value;
     constexpr bool operator==(StringLiteral const &) const = default;
@@ -411,6 +418,7 @@ using Token = std::variant<
     token::Return,
     token::Identifier,
     token::IntLiteral,
+    token::FloatLiteral,
     token::StringLiteral,
     token::Indent,
     token::Dedent,

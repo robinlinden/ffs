@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2025-2026 Robin Lindén <dev@robinlinden.eu>
+// SPDX-FileCopyrightText: 2025-2027 Robin Lindén <dev@robinlinden.eu>
 //
 // SPDX-License-Identifier: BSD-2-Clause
 
@@ -97,8 +97,16 @@ public:
             return tokenize_identifier();
         }
 
-        if (is_digit(input_[pos_]) ||
-            (input_[pos_] == '-' && pos_ + 1 < input_.size() && is_digit(input_[pos_ + 1]))) {
+        static constexpr auto kCanStartFloat = [](std::string_view next) {
+            return next.size() >= 2 && next[0] == '.' && is_digit(next[1]);
+        };
+        static constexpr auto kCanStartNegativeNumber = [](std::string_view next) {
+            return next.size() >= 2 && next[0] == '-' &&
+                   (is_digit(next[1]) || kCanStartFloat(next.substr(1, 2)));
+        };
+
+        if (is_digit(input_[pos_]) || kCanStartFloat(input_.substr(pos_, 2)) ||
+            kCanStartNegativeNumber(input_.substr(pos_, 3))) {
             return tokenize_number();
         }
 
@@ -112,7 +120,7 @@ private:
         return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_';
     }
 
-    bool is_digit(char c) const { return c >= '0' && c <= '9'; }
+    static bool is_digit(char c) { return c >= '0' && c <= '9'; }
 
     void skip_comments_and_whitespace() {
         bool continue_skipping = true;
@@ -146,19 +154,59 @@ private:
     }
 
     std::optional<Token> tokenize_number() {
-        assert(is_digit(input_[pos_]) || input_[pos_] == '-');
+        assert(is_digit(input_[pos_]) || input_[pos_] == '.' || input_[pos_] == '-');
 
-        std::size_t start = pos_++;
+        std::size_t start = pos_;
+        if (input_[pos_] == '-') {
+            ++pos_;
+        }
+
         while (pos_ < input_.size() && is_digit(input_[pos_])) {
             ++pos_;
         }
 
-        // TODO(robinlinden): Support floats.
+        bool is_float = false;
+        if (pos_ < input_.size() && input_[pos_] == '.') {
+            is_float = true;
+            ++pos_;
+            while (pos_ < input_.size() && is_digit(input_[pos_])) {
+                ++pos_;
+            }
+        }
+
+        if (pos_ < input_.size() && (input_[pos_] == 'e' || input_[pos_] == 'E')) {
+            is_float = true;
+            ++pos_;
+            if (pos_ < input_.size() && (input_[pos_] == '+' || input_[pos_] == '-')) {
+                ++pos_;
+            }
+
+            bool has_exponent_digits{false};
+            while (pos_ < input_.size() && is_digit(input_[pos_])) {
+                has_exponent_digits = true;
+                ++pos_;
+            }
+
+            if (!has_exponent_digits) {
+                return std::nullopt;
+            }
+        }
+
         if (pos_ < input_.size() && (is_alpha(input_[pos_]) || input_[pos_] == '.')) {
             return std::nullopt;
         }
 
         auto numstr = input_.substr(start, pos_ - start);
+
+        if (is_float) {
+            double value{};
+            auto [ptr, ec] = std::from_chars(numstr.data(), numstr.data() + numstr.size(), value);
+            if (ec != std::errc{} || ptr != numstr.data() + numstr.size()) {
+                return std::nullopt;
+            }
+
+            return token::FloatLiteral{value};
+        }
 
         std::int64_t value{};
         auto [ptr, ec] = std::from_chars(numstr.data(), numstr.data() + numstr.size(), value);
